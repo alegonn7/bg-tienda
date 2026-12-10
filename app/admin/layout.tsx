@@ -171,7 +171,10 @@ function AvisoCuota({ cuota }: { cuota: Cuota }) {
   const dias = diasParaVencer(cuota.pagado_hasta)
   if (dias == null || dias > DIAS_AVISO) return null
   const vencida = dias < 0
-  const texto = vencida
+  if (cuota.baja_solicitada_at && vencida) return null
+  const texto = cuota.baja_solicitada_at
+    ? `Cancelaste la suscripción: funciona hasta el ${fechaLarga(cuota.pagado_hasta)}. Si querés seguir, pagá un mes.`
+    : vencida
     ? `Tu cuota venció el ${fechaLarga(cuota.pagado_hasta)}. Pagala antes del ${fechaLarga(fechaSuspension(cuota.pagado_hasta))} para que no se suspenda tu tienda.`
     : dias === 0
       ? 'Tu cuota vence hoy.'

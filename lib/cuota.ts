@@ -16,6 +16,8 @@ export interface Cuota {
   current_amount: number
   pagado_hasta: string | null
   gestion_externa: boolean
+  // El cliente canceló la suscripción: sigue hasta pagado_hasta y después se suspende.
+  baja_solicitada_at: string | null
   mp_preapproval_id: string | null
   mp_plan_id: string | null
   mp_status: string | null
@@ -28,7 +30,7 @@ export const getCuota = cache(async (organizationId: string): Promise<Cuota | nu
   const { data } = await supabase
     .from('platform_subscriptions')
     .select(
-      'id, product, plan, full_amount, current_amount, pagado_hasta, gestion_externa, mp_preapproval_id, mp_plan_id, mp_status, cancelled_at, next_payment_date',
+      'id, product, plan, full_amount, current_amount, pagado_hasta, gestion_externa, baja_solicitada_at, mp_preapproval_id, mp_plan_id, mp_status, cancelled_at, next_payment_date',
     )
     .eq('organization_id', organizationId)
     .maybeSingle()

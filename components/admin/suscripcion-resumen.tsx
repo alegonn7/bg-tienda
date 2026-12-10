@@ -84,7 +84,7 @@ export async function SuscripcionResumen({
     supabase
       .from('platform_subscriptions')
       .select(
-        'id, product, plan, current_amount, full_amount, next_payment_date, cancelled_at, mp_preapproval_id, mp_plan_id, mp_status, pagado_hasta, gestion_externa',
+        'id, product, plan, current_amount, full_amount, next_payment_date, cancelled_at, mp_preapproval_id, mp_plan_id, mp_status, pagado_hasta, gestion_externa, baja_solicitada_at',
       )
       .eq('organization_id', organizationId)
       .maybeSingle(),
@@ -114,16 +114,23 @@ export async function SuscripcionResumen({
   const debito = tieneDebito(sub as Cuota)
   // Cobro por el sistema sin débito vigente: paga mes a mes desde acá (link de Mercado Pago o a mano).
   const manual = !debito && !!sub.pagado_hasta
+  // Canceló desde Mi suscripción: sigue hasta lo pagado y después se suspende.
+  const baja = !!sub.baja_solicitada_at
   const dias = diasParaVencer(sub.pagado_hasta)
   const titulo = sub.product === 'gestion' ? `BG Gestión ${sub.plan.charAt(0).toUpperCase()}${sub.plan.slice(1)}` : 'BG Tienda'
   let [estado, tono] = ESTADOS[subscriptionStatus ?? ''] ?? [subscriptionStatus ?? '—', 'adm-b-gray']
-  if (manual && subscriptionStatus === 'active') {
+  if (baja && subscriptionStatus !== 'suspended') {
+    ;[estado, tono] = ['Cancelada', 'adm-b-gray']
+  } else if (manual && subscriptionStatus === 'active') {
     ;[estado, tono] = dias != null && dias <= 5 ? ['Vence pronto', 'adm-b-warn'] : ['Al día', 'adm-b-ok']
   } else if (manual && subscriptionStatus === 'past_due') {
     ;[estado, tono] = ['Vencida', 'adm-b-bad']
   }
   const datos: [string, string][] = []
-  if (manual) {
+  if (baja) {
+    datos.push(['Cancelada el', formatFecha(sub.baja_solicitada_at)])
+    datos.push([subscriptionStatus === 'suspended' ? 'Funcionó hasta' : 'Funciona hasta', fechaLarga(sub.pagado_hasta)])
+  } else if (manual) {
     datos.push(['Pagada hasta', fechaLarga(sub.pagado_hasta)])
     if (subscriptionStatus === 'suspended') datos.push(['Estado', 'Suspendida hasta que pagues'])
     else if (dias != null && dias < 0) datos.push(['Se suspende el', fechaLarga(fechaSuspension(sub.pagado_hasta))])
@@ -137,7 +144,9 @@ export async function SuscripcionResumen({
   datos.push(['Cuota mensual', formatArs(sub.full_amount)])
   if (!manual) datos.push(['Se paga con', 'Mercado Pago'])
 
-  const puedeCancelar = esDueno && sub.mp_preapproval_id && !sub.cancelled_at && subscriptionStatus !== 'suspended'
+  const puedeCancelar =
+    esDueno && !baja && subscriptionStatus !== 'suspended' && (manual || (sub.mp_preapproval_id && !sub.cancelled_at))
+  const activaHasta = sub.pagado_hasta ? fechaLarga(sub.pagado_hasta) : finDelPeriodo(pagos ?? [])
   // Sin mp_preapproval_id pero con plan: un link de reactivación que todavía no se pagó. Las cuentas
   // con pagado_hasta pagan o activan el débito desde PagarCuota.
   const puedeReactivar =
@@ -157,7 +166,11 @@ export async function SuscripcionResumen({
                 {titulo} <span className={`adm-badge ${tono}`}>{estado}</span>
               </p>
               <p className="text-[13px]" style={{ color: 'var(--adm-muted)' }}>
-                {manual ? 'Pagás cada mes desde acá, o activás el débito automático' : 'Se cobra sola todos los meses con Mercado Pago'}
+                {baja
+                  ? 'Cancelaste la suscripción. Si querés seguir, pagá un mes y sigue todo como antes'
+                  : manual
+                    ? 'Pagás cada mes desde acá, o activás el débito automático'
+                    : 'Se cobra sola todos los meses con Mercado Pago'}
               </p>
             </div>
             <p className="hidden text-right sm:block">
@@ -228,18 +241,26 @@ export async function SuscripcionResumen({
             Hablar con soporte
           </a>
         </section>
-        <section className="adm-card p-4 md:p-5">
-          <h3 className="adm-h3">Cambiar tarjeta{puedeCancelar ? ' o cancelar' : ''}</h3>
-          <p className="adm-hint mt-0.5 text-[13px]">
-            La tarjeta se cambia desde tus suscripciones en Mercado Pago.
-            {puedeCancelar && ' Si cancelás, la tienda sigue online hasta el final del mes que ya pagaste.'}
-          </p>
-          <a href={MP_SUSCRIPCIONES_URL} target="_blank" rel="noreferrer" className="adm-btn adm-btn-sm mt-3">
-            <CreditCard />
-            Cambiar tarjeta en Mercado Pago
-          </a>
-          {puedeCancelar && <CancelarSuscripcionButton activaHasta={finDelPeriodo(pagos ?? [])} />}
-        </section>
+        {debito && (
+          <section className="adm-card p-4 md:p-5">
+            <h3 className="adm-h3">Cambiar tarjeta</h3>
+            <p className="adm-hint mt-0.5 text-[13px]">La tarjeta del débito automático se cambia desde tus suscripciones en Mercado Pago.</p>
+            <a href={MP_SUSCRIPCIONES_URL} target="_blank" rel="noreferrer" className="adm-btn adm-btn-sm mt-3">
+              <CreditCard />
+              Cambiar tarjeta en Mercado Pago
+            </a>
+          </section>
+        )}
+        {puedeCancelar && (
+          <section className="adm-card p-4 md:p-5">
+            <h3 className="adm-h3">Cancelar suscripción</h3>
+            <p className="adm-hint mt-0.5 text-[13px]">
+              Seguís usando {sub.product === 'gestion' ? 'la cuenta' : 'la tienda'} hasta {activaHasta ? `el ${activaHasta}` : 'el final de lo que ya pagaste'}
+              {debito ? ' y Mercado Pago deja de cobrarte' : ''}. Después se suspende y tus datos quedan guardados.
+            </p>
+            <CancelarSuscripcionButton activaHasta={activaHasta} debito={debito} producto={sub.product === 'gestion' ? 'cuenta' : 'tienda'} />
+          </section>
+        )}
       </aside>
     </div>
   )

@@ -4,7 +4,16 @@ import { useState, useTransition } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { cancelarSuscripcion } from '@/app/admin/suscripcion/actions'
 
-export function CancelarSuscripcionButton({ activaHasta }: { activaHasta: string | null }) {
+export function CancelarSuscripcionButton({
+  activaHasta,
+  debito = true,
+  producto = 'tienda',
+}: {
+  activaHasta: string | null
+  debito?: boolean
+  producto?: 'tienda' | 'cuenta'
+}) {
+  const sujeto = producto === 'tienda' ? 'Tu tienda' : 'Tu cuenta'
   const [abierto, setAbierto] = useState(false)
   const [error, setError] = useState('')
   const [pendiente, startTransition] = useTransition()
@@ -35,11 +44,12 @@ export function CancelarSuscripcionButton({ activaHasta }: { activaHasta: string
       )}
       <ConfirmDialog
         open={abierto}
-        title="Cancelar suscripción"
+        title="¿Seguro que querés cancelar la suscripción?"
         message={
-          activaHasta
-            ? `No se te va a cobrar más. Tu tienda sigue activa hasta el ${activaHasta} y después se suspende.`
-            : 'No se te va a cobrar más y tu tienda se suspende al terminar el período que ya pagaste.'
+          (activaHasta
+            ? `${sujeto} sigue funcionando hasta el ${activaHasta}, que es lo que ya pagaste, y después se suspende.`
+            : `${sujeto} se suspende al terminar el período que ya pagaste.`) +
+          (debito ? ' También se cancela el débito automático en Mercado Pago.' : '')
         }
         confirmText="Sí, cancelar"
         cancelText="Volver"
