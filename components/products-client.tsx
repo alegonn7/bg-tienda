@@ -195,19 +195,19 @@ export function ProductsClient({
         </label>
       </div>
 
-      {/* Celular: categorías deslizables + botones de filtros y orden */}
+      {/* Celular: las categorías principales + "Ver todas" (abre el panel con buscador) */}
       {categories.length > 1 && (
-        <div className="st-noscroll sticky top-[58px] z-20 -mx-4 flex gap-2 overflow-x-auto border-b bg-white px-4 py-2.5 md:hidden" style={{ borderColor: 'var(--st-line2)' }}>
-          {categories.length > CATEGORY_SEARCH_FROM && (
-            <button type="button" onClick={() => setSheet(true)} aria-label="Buscar categoría" className="st-chip !px-3">
-              <Search className="h-4 w-4" />
-            </button>
-          )}
-          {[['', products.length] as [string, number], ...categories].map(([c]) => (
-            <button key={c || 'todos'} type="button" aria-pressed={category === c} onClick={() => pickCategory(c)} className="st-chip">
+        <div className="flex flex-wrap gap-2 border-b py-2.5 md:hidden" style={{ borderColor: 'var(--st-line2)' }}>
+          {[['', products.length] as [string, number], ...topCategories(categories, category, CHIPS_CELU)].map(([c]) => (
+            <button key={c || 'todos'} type="button" aria-pressed={category === c} onClick={() => pickCategory(c)} className="st-chip !h-9 !text-[13.5px]">
               {c ? categoryLabel(c) : 'Todos'}
             </button>
           ))}
+          {categories.length > CHIPS_CELU && (
+            <button type="button" onClick={() => setSheet(true)} className="st-chip !h-9 !text-[13.5px]" style={{ borderStyle: 'dashed' }}>
+              Ver todas ({categories.length})
+            </button>
+          )}
         </div>
       )}
       <div className="my-3.5 flex gap-2 md:hidden">
@@ -364,6 +364,19 @@ export function ProductsClient({
 
 // Con más de 5 categorías la lista lleva un buscador arriba (sin tildes ni mayúsculas).
 const CATEGORY_SEARCH_FROM = 5
+// Sin listas eternas: en el celular van las 4 con más productos (en filas, sin tira para deslizar) y en la lista de
+// filtros las 8 primeras, con "Ver todas" para el resto. La elegida siempre queda a la vista.
+const CHIPS_CELU = 4
+const LIST_VISIBLE = 8
+
+function topCategories(categories: [string, number][], selected: string, n: number) {
+  const top = categories.slice(0, n)
+  if (selected && !top.some(([c]) => c === selected)) {
+    const sel = categories.find(([c]) => c === selected)
+    if (sel) top.push(sel)
+  }
+  return top
+}
 
 function CategoryFilter({
   categories,
@@ -377,8 +390,14 @@ function CategoryFilter({
   onPick: (c: string) => void
 }) {
   const [find, setFind] = useState('')
+  const [all, setAll] = useState(false)
   const q = normalizeText(find)
-  const list = q ? categories.filter(([c]) => normalizeText(c).includes(q)) : categories
+  const list = q
+    ? categories.filter(([c]) => normalizeText(c).includes(q))
+    : all
+      ? categories
+      : topCategories(categories, value, LIST_VISIBLE)
+  const hidden = categories.length - list.length
   return (
     <>
       {categories.length > CATEGORY_SEARCH_FROM && (
@@ -409,6 +428,16 @@ function CategoryFilter({
         <p className="py-2 text-[14px]" style={{ color: 'var(--st-mut)' }}>
           No hay categorías con “{find}”.
         </p>
+      )}
+      {!q && (hidden > 0 || all) && categories.length > LIST_VISIBLE && (
+        <button
+          type="button"
+          onClick={() => setAll((a) => !a)}
+          className="mt-1 inline-flex items-center gap-1 py-1.5 text-[14px] font-semibold underline underline-offset-4"
+        >
+          {all ? 'Ver menos' : `Ver todas (${categories.length})`}
+          <ChevronDown className={`h-4 w-4 ${all ? 'rotate-180' : ''}`} />
+        </button>
       )}
     </>
   )

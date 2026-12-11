@@ -112,7 +112,7 @@ export default async function HomePage({ params }: { params: Promise<{ slug: str
         </section>
       )}
 
-      <FeaturedCarousel title="Más vendidos" subtitle="Lo que más se llevan nuestros clientes" products={featured} slug={slug} showPrices={store.showPrices} cuota={cuota} />
+      <FeaturedCarousel title="Más vendidos" subtitle="Lo que más se llevan nuestros clientes" products={featured.slice(0, 12)} slug={slug} showPrices={store.showPrices} cuota={cuota} />
 
       {/* Beneficios */}
       {benefits.length > 0 && (

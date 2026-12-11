@@ -5,8 +5,6 @@ import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
   Eye,
   EyeOff,
   MoreHorizontal,
@@ -29,7 +27,7 @@ import {
   toggleProductFeatured,
 } from '@/app/admin/actions'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
-import { ErrorText, Toggle } from '@/components/admin/ui'
+import { ErrorText, Pager, Toggle } from '@/components/admin/ui'
 
 const PAGE_SIZE = 20
 // Por debajo de esto (y sin estar en cero) el producto cuenta como "stock bajo".
@@ -469,7 +467,7 @@ export function AdminProductTable({
             )}
           </tbody>
         </table>
-        <Pager page={currentPage} totalPages={totalPages} total={filtered.length} onPage={setPage} />
+        <Pager page={currentPage} totalPages={totalPages} total={filtered.length} pageSize={PAGE_SIZE} onPage={setPage} />
       </div>
 
       {/* Tarjetas (celular) */}
@@ -508,7 +506,7 @@ export function AdminProductTable({
             </div>
           ))
         )}
-        <Pager page={currentPage} totalPages={totalPages} total={filtered.length} onPage={setPage} />
+        <Pager page={currentPage} totalPages={totalPages} total={filtered.length} pageSize={PAGE_SIZE} onPage={setPage} />
       </div>
     </div>
   )
@@ -619,29 +617,5 @@ function RowMenu({
         )}
       </div>
     </>
-  )
-}
-
-function Pager({ page, totalPages, total, onPage }: { page: number; totalPages: number; total: number; onPage: (p: number) => void }) {
-  if (totalPages <= 1) return null
-  const from = (page - 1) * PAGE_SIZE + 1
-  const to = Math.min(total, page * PAGE_SIZE)
-  return (
-    <div className="flex items-center justify-between px-4 py-3 text-[13px]" style={{ borderTop: '1px solid var(--adm-line)', color: 'var(--adm-muted)' }}>
-      <span>
-        {from}–{to} de {total}
-      </span>
-      <div className="flex items-center gap-1.5">
-        <button type="button" className="adm-btn adm-btn-sm" disabled={page === 1} onClick={() => onPage(page - 1)} aria-label="Anterior">
-          <ChevronLeft />
-        </button>
-        <span className="px-1.5">
-          {page} / {totalPages}
-        </span>
-        <button type="button" className="adm-btn adm-btn-sm" disabled={page === totalPages} onClick={() => onPage(page + 1)} aria-label="Siguiente">
-          <ChevronRight />
-        </button>
-      </div>
-    </div>
   )
 }

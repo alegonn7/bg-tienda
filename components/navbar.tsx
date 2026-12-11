@@ -136,12 +136,18 @@ export function Navbar({ store, categories }: { store: Store; categories: string
             ) : (
               !q &&
               categories.length > 0 && (
-                <div className="st-noscroll -mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4">
-                  {categories.map((c) => (
-                    <Link key={c} href={catHref(c)} onClick={goCategory} className="st-chip !h-9 flex-shrink-0 !text-[13px]">
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {/* Las que más productos tienen (no una tira eterna); el resto, en "Ver todas" */}
+                  {categories.slice(0, 6).map((c) => (
+                    <Link key={c} href={catHref(c)} onClick={goCategory} className="st-chip !h-9 !text-[13px]">
                       {categoryLabel(c)}
                     </Link>
                   ))}
+                  {categories.length > 6 && (
+                    <Link href={`${base}/productos`} onClick={goCategory} className="st-chip !h-9 !text-[13px]" style={{ borderStyle: 'dashed' }}>
+                      Ver todas
+                    </Link>
+                  )}
                 </div>
               )
             )}

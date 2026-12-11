@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
 
 // Piezas chicas que comparten todas las pantallas del panel. Los estilos viven en globals.css
 // (clases adm-*); acá solo se arma el markup para no repetirlo en cada página.
@@ -133,5 +133,42 @@ export function Avatar({ name, size = 32 }: { name: string | null | undefined; s
     >
       {initials(name)}
     </span>
+  )
+}
+
+// Paginado de listas largas (productos, pedidos): "1–20 de 143" + anterior/siguiente.
+export function Pager({
+  page,
+  totalPages,
+  total,
+  pageSize,
+  onPage,
+}: {
+  page: number
+  totalPages: number
+  total: number
+  pageSize: number
+  onPage: (p: number) => void
+}) {
+  if (totalPages <= 1) return null
+  const from = (page - 1) * pageSize + 1
+  const to = Math.min(total, page * pageSize)
+  return (
+    <div className="flex items-center justify-between px-4 py-3 text-[13px]" style={{ borderTop: '1px solid var(--adm-line)', color: 'var(--adm-muted)' }}>
+      <span>
+        {from}–{to} de {total}
+      </span>
+      <div className="flex items-center gap-1.5">
+        <button type="button" className="adm-btn adm-btn-sm" disabled={page === 1} onClick={() => onPage(page - 1)} aria-label="Anterior">
+          <ChevronLeft />
+        </button>
+        <span className="px-1.5">
+          {page} / {totalPages}
+        </span>
+        <button type="button" className="adm-btn adm-btn-sm" disabled={page === totalPages} onClick={() => onPage(page + 1)} aria-label="Siguiente">
+          <ChevronRight />
+        </button>
+      </div>
+    </div>
   )
 }

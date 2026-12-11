@@ -22,7 +22,10 @@ import { confirmOrder, cancelOrder, refundOrder, markOrderShipped } from '@/app/
 import { formatPrice, timeAgo } from '@/lib/format'
 import { orderState, PAYMENT_LABEL } from '@/lib/orders'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
-import { Avatar, ErrorText, PageHeader } from '@/components/admin/ui'
+import { Avatar, ErrorText, PageHeader, Pager } from '@/components/admin/ui'
+
+// Sin lista eterna: los pedidos se ven de a 20 con páginas.
+const PAGE_SIZE = 20
 
 type OrderItem = {
   id: string
@@ -164,6 +167,17 @@ export function PedidosList({
     )
   }, [orders, filter, search, range])
 
+  const [page, setPage] = useState(1)
+  const [lastFilters, setLastFilters] = useState(`${filter}|${search}|${range}`)
+  // Al cambiar un filtro se vuelve a la primera página.
+  if (lastFilters !== `${filter}|${search}|${range}`) {
+    setLastFilters(`${filter}|${search}|${range}`)
+    setPage(1)
+  }
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const paged = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+
   const selected = orders.find((o) => o.id === selectedId) ?? filtered[0]
 
   const chips: { value: Filter; label: string; count?: number }[] = [
@@ -259,8 +273,8 @@ export function PedidosList({
               {filter === 'atender' ? 'No hay pedidos esperando. ¡Todo al día!' : 'Ningún pedido coincide con esos filtros.'}
             </p>
           ) : (
-            <div className="md:max-h-[calc(100vh-260px)] md:overflow-y-auto">
-              {filtered.map((o) => {
+            <div>
+              {paged.map((o) => {
                 const st = orderState(o)
                 const PayIcon = PAYMENT_ICON[o.payment_method] ?? CreditCard
                 const isSel = selected?.id === o.id
@@ -302,6 +316,7 @@ export function PedidosList({
               })}
             </div>
           )}
+          <Pager page={currentPage} totalPages={totalPages} total={filtered.length} pageSize={PAGE_SIZE} onPage={setPage} />
         </div>
 
         <div className="hidden md:block">{selected && <OrderDetail key={selected.id} order={selected} />}</div>
