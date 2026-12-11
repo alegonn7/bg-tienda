@@ -9,7 +9,9 @@ import { productImage } from '@/lib/products'
 import { formatPrice } from '@/lib/format'
 import type { Store } from '@/lib/tenant'
 import { freeShippingFrom, pickupText } from '@/lib/store-info'
-import { createMercadoPagoCheckout, createTransferOrder, quoteShipping } from '@/app/[slug]/actions'
+import { createCreditCardOrder, createMercadoPagoCheckout, createTransferOrder, quoteShipping } from '@/app/[slug]/actions'
+import { calcularCuota, recargoDe } from '@/lib/cuotas'
+import { WhatsAppIcon } from '@/components/store/icons'
 import { ARGENTINA_PROVINCES } from '@/lib/argentina-provinces'
 
 // Comisión fija de la plataforma, la paga el cliente (ver mercadopago-checkout en bg-gestion,
@@ -19,7 +21,7 @@ import { ARGENTINA_PROVINCES } from '@/lib/argentina-provinces'
 const PLATFORM_FEE_PERCENTAGE = 1
 
 type DeliveryMethod = 'pickup' | 'shipping'
-type PaymentMethod = 'mercadopago' | 'transfer'
+type PaymentMethod = 'mercadopago' | 'transfer' | 'credit_card'
 type Quote = { cost: number; originalCost: number; isFree: boolean; estimatedDays: number | null; postalCode: string }
 
 function Section({ n, title, aside, children }: { n: number; title: string; aside?: string; children: React.ReactNode }) {
@@ -77,7 +79,12 @@ export function CheckoutForm({ store }: { store: Store }) {
   const router = useRouter()
   const { items } = useCart()
 
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(store.mercadopagoAvailable ? 'mercadopago' : 'transfer')
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
+    store.mercadopagoAvailable ? 'mercadopago' : store.transferEnabled ? 'transfer' : store.creditCardEnabled ? 'credit_card' : 'transfer',
+  )
+  // Tarjeta de crédito: arranca en la primera opción en cuotas del plan
+  const plan = store.creditInstallments
+  const [installments, setInstallments] = useState<number>(plan.find((p) => p.cuotas > 1)?.cuotas ?? 1)
   const [method, setMethod] = useState<DeliveryMethod>(store.shippingEnabled ? 'shipping' : 'pickup')
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
@@ -104,7 +111,10 @@ export function CheckoutForm({ store }: { store: Store }) {
   // cobrarla, la plata va directo banco a banco.
   const feeAmount = paymentMethod === 'mercadopago' ? Math.round(subtotal * PLATFORM_FEE_PERCENTAGE) / 100 : 0
   const shippingCost = method === 'shipping' ? (quote?.cost ?? 0) : 0
-  const total = subtotal + feeAmount + shippingCost
+  const cardOption = plan.find((p) => p.cuotas === installments) ?? plan[0]
+  // El interés va sobre productos + envío (lo que se paga con la tarjeta)
+  const cardSurcharge = paymentMethod === 'credit_card' ? recargoDe(subtotal + shippingCost, cardOption.interes) : 0
+  const total = subtotal + feeAmount + shippingCost + cardSurcharge
   const count = items.reduce((n, i) => n + i.quantity, 0)
   const itemsKey = items.map((i) => `${i.product.id}:${i.quantity}`).join(',')
 
@@ -163,7 +173,11 @@ export function CheckoutForm({ store }: { store: Store }) {
     setPaying(true)
     const cart = items.map((item) => ({ productId: item.product.id, size: item.size, quantity: item.quantity }))
     try {
-      if (paymentMethod === 'transfer') {
+      if (paymentMethod === 'credit_card') {
+        // La tienda no cobra la tarjeta: se crea el pedido y se coordina el pago por WhatsApp.
+        const { orderId } = await createCreditCardOrder(store.organizationId, store.branchId, cart, delivery(), cardOption.cuotas)
+        router.push(`/${store.slug}/pedido/${orderId}`)
+      } else if (paymentMethod === 'transfer') {
         // Sin checkout externo: el pedido queda pendiente hasta que el dueño confirme el pago.
         const { orderId } = await createTransferOrder(store.organizationId, store.branchId, cart, delivery())
         router.push(`/${store.slug}/pedido/${orderId}`)
@@ -192,12 +206,12 @@ export function CheckoutForm({ store }: { store: Store }) {
   }
 
   const payLabel = paying
-    ? paymentMethod === 'transfer'
-      ? 'Confirmando…'
-      : 'Te llevamos a Mercado Pago…'
-    : paymentMethod === 'transfer'
-      ? 'Confirmar pedido'
-      : 'Pagar con Mercado Pago'
+    ? paymentMethod === 'mercadopago'
+      ? 'Te llevamos a Mercado Pago…'
+      : 'Confirmando…'
+    : paymentMethod === 'mercadopago'
+      ? 'Pagar con Mercado Pago'
+      : 'Confirmar pedido'
 
   const shippingValue =
     method === 'pickup' ? (
@@ -222,6 +236,12 @@ export function CheckoutForm({ store }: { store: Store }) {
         <span>Envío</span>
         <span style={{ color: 'var(--st-ink)' }}>{shippingValue}</span>
       </div>
+      {cardSurcharge > 0 && (
+        <div className="flex justify-between py-1 text-[14px]" style={{ color: 'var(--st-mut)' }}>
+          <span>Recargo {cardOption.cuotas} cuotas (+{cardOption.interes}%)</span>
+          <span style={{ color: 'var(--st-ink)' }}>{formatPrice(cardSurcharge)}</span>
+        </div>
+      )}
       {feeAmount > 0 && (
         <div className="flex justify-between py-1 text-[14px]" style={{ color: 'var(--st-mut)' }}>
           <span>Servicio Mercado Pago ({PLATFORM_FEE_PERCENTAGE}%)</span>
@@ -398,6 +418,48 @@ export function CheckoutForm({ store }: { store: Store }) {
                 text="Te mostramos el alias al confirmar. Mandás el comprobante y listo."
               />
             )}
+            {store.creditCardEnabled && (
+              <Option
+                checked={paymentMethod === 'credit_card'}
+                onSelect={() => setPaymentMethod('credit_card')}
+                title="Tarjeta de crédito en cuotas"
+                text="Elegís las cuotas acá y coordinás el pago con la tienda por WhatsApp."
+              >
+                <div className="grid gap-2" role="radiogroup" aria-label="Cuotas">
+                  {plan.map((op) => {
+                    const c = calcularCuota(subtotal + shippingCost, op)
+                    const on = op.cuotas === cardOption.cuotas
+                    return (
+                      <button
+                        key={op.cuotas}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => setInstallments(op.cuotas)}
+                        className="flex items-center gap-3 rounded-[12px] border-[1.5px] px-3.5 py-2.5 text-left"
+                        style={{ borderColor: on ? 'var(--st-ink)' : 'var(--st-line)', backgroundColor: '#fff' }}
+                      >
+                        <span className="h-4 w-4 flex-shrink-0 rounded-full" style={{ border: on ? '5px solid var(--st-ink)' : '1.5px solid var(--st-line)' }} />
+                        <span className="min-w-0 flex-1 text-[14px]">
+                          <b>{op.cuotas === 1 ? '1 pago' : `${op.cuotas} cuotas de ${formatPrice(Math.ceil(c.cuota))}`}</b>
+                          <span className="block text-[12.5px]" style={{ color: 'var(--st-mut)' }}>Total {formatPrice(c.total)}</span>
+                        </span>
+                        <span
+                          className="whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold"
+                          style={op.interes === 0 ? { backgroundColor: 'var(--st-ok-soft)', color: 'var(--st-ok)' } : { backgroundColor: 'var(--st-sf)', color: 'var(--st-ink2)' }}
+                        >
+                          {op.interes === 0 ? 'Sin interés' : `+${op.interes}%`}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <p className="mt-3 flex items-start gap-2 rounded-[10px] px-3 py-2.5 text-[13px]" style={{ backgroundColor: 'var(--st-sf)', color: 'var(--st-ink2)' }}>
+                  <WhatsAppIcon size={16} />
+                  <span>La tienda no cobra la tarjeta online. Al confirmar te armamos el mensaje para mandar por WhatsApp y te llega el pedido por mail.</span>
+                </p>
+              </Option>
+            )}
           </div>
         </Section>
 
@@ -433,7 +495,11 @@ export function CheckoutForm({ store }: { store: Store }) {
         </button>
         <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px]" style={{ color: 'var(--st-mut)' }}>
           <Lock className="h-3.5 w-3.5" />
-          {paymentMethod === 'transfer' ? 'Al confirmar te mostramos los datos para transferir' : 'Te llevamos a Mercado Pago para pagar seguro'}
+          {paymentMethod === 'credit_card'
+            ? 'Al confirmar coordinás el pago por WhatsApp'
+            : paymentMethod === 'transfer'
+              ? 'Al confirmar te mostramos los datos para transferir'
+              : 'Te llevamos a Mercado Pago para pagar seguro'}
         </p>
       </aside>
 

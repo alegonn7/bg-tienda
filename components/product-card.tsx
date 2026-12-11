@@ -6,6 +6,7 @@ import { useCart } from '@/components/cart-context'
 import type { Product } from '@/lib/products'
 import { LOW_STOCK, hasDiscount, isNewProduct, productImage } from '@/lib/products'
 import { formatPrice } from '@/lib/format'
+import { calcularCuota, type PlanCuota } from '@/lib/cuotas'
 
 export function sizeRange(sizes: string[]): string {
   if (sizes.length === 0) return ''
@@ -37,7 +38,7 @@ export function ProductBadge({ product, className = '' }: { product: Product; cl
   return null
 }
 
-export function ProductCard({ product, slug, showPrices = false }: { product: Product; slug: string; showPrices?: boolean }) {
+export function ProductCard({ product, slug, showPrices = false, cuota = null }: { product: Product; slug: string; showPrices?: boolean; cuota?: PlanCuota | null }) {
   const { addItem } = useCart()
   const href = `/${slug}/productos/${product.id}`
   const hasSizes = product.sizes.length > 0
@@ -99,6 +100,11 @@ export function ProductCard({ product, slug, showPrices = false }: { product: Pr
             </span>
           )}
         </div>
+        {priced && cuota && (
+          <p className="mt-0.5 text-[12px] md:text-[13px]" style={{ color: cuota.interes === 0 ? 'var(--st-ok)' : 'var(--st-mut)' }}>
+            {cuota.cuotas} cuotas de {formatPrice(Math.ceil(calcularCuota(product.price!, cuota).cuota))}{cuota.interes === 0 ? ' sin interés' : ''}
+          </p>
+        )}
       </Link>
     </div>
   )

@@ -5,6 +5,7 @@ import { getOrgParaEditar } from '@/lib/tenant'
 import { searchProductImages, translateAndSearchProductImages, type ImageCandidate } from '@/lib/image-search'
 import { invokeMercadoPagoFunction } from '@/lib/mercadopago'
 import { invokeShippingFunction } from '@/lib/shipping'
+import { normalizarPlan, planConfigurado } from '@/lib/cuotas'
 import { revalidatePath } from 'next/cache'
 
 function revalidateStorefront() {
@@ -740,5 +741,23 @@ export async function assignProductImage(productId: string, imageUrl: string) {
   const { error } = await supabase.from('products').update({ images: [data.publicUrl] }).eq('id', productId)
   if (error) throw new Error(error.message)
 
+  revalidateStorefront()
+}
+
+// Tarjeta de crédito — el plan de cuotas es de la empresa (el mismo que usa la caja de BG
+// Gestión), se guarda con set_credit_installments, que valida y deja editarlo a dueño o admin.
+// credit_card_enabled es solo de la tienda: mostrar cuotas y aceptar tarjeta por WhatsApp.
+export async function updateCreditCardSettings(data: { enabled: boolean; plan: { cuotas: number; interes: number }[] }) {
+  const ctx = await getOrgParaEditar()
+  const plan = normalizarPlan(data.plan)
+  if (data.enabled && !planConfigurado(plan)) throw new Error('Cargá al menos una opción en cuotas antes de activarla.')
+
+  const supabase = await createClient()
+  const { error: planError } = await supabase.rpc('set_credit_installments', { p_plan: plan })
+  if (planError) throw new Error(planError.message)
+
+  const { error } = await supabase.from('store_settings').update({ credit_card_enabled: data.enabled }).eq('id', ctx.storeSettingsId)
+  if (error) throw new Error(error.message)
+  revalidatePath('/admin/configuracion')
   revalidateStorefront()
 }

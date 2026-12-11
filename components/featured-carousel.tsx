@@ -1,5 +1,7 @@
 'use client'
 
+import type { PlanCuota } from '@/lib/cuotas'
+
 import { useRef } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { ProductCard } from '@/components/product-card'
@@ -13,12 +15,14 @@ export function FeaturedCarousel({
   products,
   slug,
   showPrices = false,
+  cuota = null,
 }: {
   title: string
   subtitle?: string
   products: Product[]
   slug: string
   showPrices?: boolean
+  cuota?: PlanCuota | null
 }) {
   const ref = useRef<HTMLDivElement>(null)
 
@@ -57,7 +61,7 @@ export function FeaturedCarousel({
       >
         {products.map((p) => (
           <div key={p.id} className="w-[46%] flex-shrink-0 snap-start md:w-[calc((100%-60px)/4)]">
-            <ProductCard product={p} slug={slug} showPrices={showPrices} />
+            <ProductCard product={p} slug={slug} showPrices={showPrices} cuota={cuota} />
           </div>
         ))}
       </div>

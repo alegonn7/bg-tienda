@@ -1,3 +1,4 @@
+import { mayorCuota } from '@/lib/cuotas'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { SiteShell } from '@/components/site-shell'
@@ -40,14 +41,15 @@ export default async function ProductsPage({
   const store = await getStoreBySlug(slug)
   if (!store) notFound()
 
+  const cuota = store.creditCardEnabled ? mayorCuota(store.creditInstallments) : null
   const products = await getProducts(store.organizationId)
 
   return (
     <SiteShell store={store}>
       {/* Mientras se leen ?categoria= y ?q= se muestra el catálogo completo, que es también lo
           que queda en el HTML cacheado (y lo que ven los buscadores). */}
-      <Suspense fallback={<ProductsClient products={products} slug={slug} showPrices={store.showPrices} />}>
-        <ProductsFromUrl products={products} slug={slug} showPrices={store.showPrices} />
+      <Suspense fallback={<ProductsClient products={products} slug={slug} showPrices={store.showPrices} cuota={cuota} />}>
+        <ProductsFromUrl products={products} slug={slug} showPrices={store.showPrices} cuota={cuota} />
       </Suspense>
     </SiteShell>
   )

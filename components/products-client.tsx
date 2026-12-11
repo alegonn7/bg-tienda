@@ -1,5 +1,7 @@
 'use client'
 
+import type { PlanCuota } from '@/lib/cuotas'
+
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { ArrowUpDown, ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react'
@@ -30,7 +32,7 @@ function compareSizes(a: string, b: string): number {
 
 // Lee ?categoria= y ?q= de la URL (los links del menú, del pie y del buscador). Va en su propio
 // componente porque useSearchParams necesita un <Suspense> para que la página siga cacheada.
-export function ProductsFromUrl(props: { products: Product[]; slug: string; showPrices: boolean }) {
+export function ProductsFromUrl(props: { products: Product[]; slug: string; showPrices: boolean; cuota?: PlanCuota | null }) {
   const params = useSearchParams()
   return <ProductsClient {...props} initialCategory={params.get('categoria') ?? ''} query={params.get('q') ?? ''} />
 }
@@ -39,12 +41,14 @@ export function ProductsClient({
   products,
   slug,
   showPrices,
+  cuota = null,
   initialCategory = '',
   query = '',
 }: {
   products: Product[]
   slug: string
   showPrices: boolean
+  cuota?: PlanCuota | null
   initialCategory?: string
   query?: string
 }) {
@@ -283,7 +287,7 @@ export function ProductsClient({
           ) : (
             <div className="grid grid-cols-2 gap-x-3 gap-y-[22px] md:gap-x-5 md:gap-y-7 lg:grid-cols-3">
               {shown.map((p) => (
-                <ProductCard key={p.id} product={p} slug={slug} showPrices={showPrices} />
+                <ProductCard key={p.id} product={p} slug={slug} showPrices={showPrices} cuota={cuota} />
               ))}
             </div>
           )}

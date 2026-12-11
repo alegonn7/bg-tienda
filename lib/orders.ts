@@ -43,6 +43,7 @@ export const PAYMENT_LABEL: Record<string, string> = {
   mercadopago: 'Mercado Pago',
   transfer: 'Transferencia',
   whatsapp: 'WhatsApp',
+  credit_card: 'Tarjeta de crédito',
 }
 
 // Cantidad de pedidos que esperan algo del dueño, para el número del menú. Dos counts en vez de
