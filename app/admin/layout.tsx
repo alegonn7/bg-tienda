@@ -7,6 +7,7 @@ import { LogoutButton } from '@/components/admin/logout-button'
 import { DesktopTopBar, MobileTabBar, MobileTopBar, Sidebar, StoreLogo, type NavStore } from '@/components/admin/admin-nav'
 import { ModoLectura } from '@/components/admin/modo-lectura'
 import { MP_SUSCRIPCIONES_URL, SuscripcionResumen, WHATSAPP_SOPORTE_URL } from '@/components/admin/suscripcion-resumen'
+import { cobroPorSistema, DIAS_AVISO, diasParaVencer, fechaLarga, fechaSuspension, getCuota, tieneDebito, type Cuota } from '@/lib/cuota'
 
 // El panel no tiene nada para buscadores (y robots.ts ya lo excluye); noindex por si algún link
 // externo lo expone igual.
@@ -64,14 +65,21 @@ export default async function AdminLayout({
   }
 
   const supabase = await createClient()
-  const pendingOrders = await countOrdersNeedingAttention(supabase).catch(() => 0)
+  const [pendingOrders, cuota] = await Promise.all([
+    countOrdersNeedingAttention(supabase).catch(() => 0),
+    // La leen el dueño y los administradores (RLS); para el resto es null.
+    getCuota(ctx.organizationId).catch(() => null),
+  ])
+  const enSistema = cobroPorSistema(cuota)
   const store: NavStore = {
     name: ctx.storeName ?? ctx.organizationName,
     logoUrl: ctx.logoUrl,
     slug: ctx.organizationSlug,
     email: user.email,
     pendingOrders,
-    showSubscription: ctx.plan === 'tienda',
+    // Solo las que pagan la cuota por el sistema (altas de la landing incluidas). Las que la
+    // arreglan por fuera no ven la pestaña.
+    showSubscription: enSistema,
     storeOnline: !lectura,
   }
 
@@ -81,7 +89,11 @@ export default async function AdminLayout({
       <div className="flex min-w-0 flex-1 flex-col">
         <DesktopTopBar store={store} />
         <MobileTopBar store={store} />
-        {ctx.subscriptionStatus === 'past_due' && <AvisoPagoAtrasado />}
+        {enSistema && !tieneDebito(cuota) && cuota.pagado_hasta ? (
+          !lectura && <AvisoCuota cuota={cuota} />
+        ) : (
+          ctx.subscriptionStatus === 'past_due' && <AvisoPagoAtrasado />
+        )}
         {lectura && <AvisoSuspendida />}
         <main className="flex-1">
           <ModoLectura activo={lectura}>{children}</ModoLectura>
@@ -134,7 +146,7 @@ function AvisoSuspendida() {
       Tu suscripción está suspendida y tu tienda no se ve online. Podés mirar todo, pero para volver a editar y
       publicar tu tienda tenés que{' '}
       <Link href="/admin/suscripcion" className="font-medium underline">
-        reactivar la suscripción
+        pagar la cuota desde Mi suscripción
       </Link>
       .
     </div>
@@ -149,6 +161,33 @@ function AvisoPagoAtrasado() {
         Mercado Pago
       </a>{' '}
       para que no se suspenda. <Link href="/admin/suscripcion" className="underline">Ver mi suscripción</Link>
+    </div>
+  )
+}
+
+// Cuota que se paga mes a mes (cobro por el sistema sin débito automático): avisa desde 5 días antes
+// del vencimiento y, ya vencida, hasta cuándo puede pagar antes de que se suspenda.
+function AvisoCuota({ cuota }: { cuota: Cuota }) {
+  const dias = diasParaVencer(cuota.pagado_hasta)
+  if (dias == null || dias > DIAS_AVISO) return null
+  const vencida = dias < 0
+  if (cuota.baja_solicitada_at && vencida) return null
+  const texto = cuota.baja_solicitada_at
+    ? `Cancelaste la suscripción: funciona hasta el ${fechaLarga(cuota.pagado_hasta)}. Si querés seguir, pagá un mes.`
+    : vencida
+    ? `Tu cuota venció el ${fechaLarga(cuota.pagado_hasta)}. Pagala antes del ${fechaLarga(fechaSuspension(cuota.pagado_hasta))} para que no se suspenda tu tienda.`
+    : dias === 0
+      ? 'Tu cuota vence hoy.'
+      : `Tu cuota vence en ${dias} día${dias === 1 ? '' : 's'} (${fechaLarga(cuota.pagado_hasta)}).`
+  return (
+    <div
+      className="px-4 py-3 text-[13px] md:px-7"
+      style={vencida ? { backgroundColor: 'var(--adm-bad-soft)', color: '#7f1d1d' } : { backgroundColor: 'var(--adm-warn-soft)', color: '#78350f' }}
+    >
+      {texto}{' '}
+      <Link href="/admin/suscripcion" className="font-medium underline">
+        Pagar ahora
+      </Link>
     </div>
   )
 }
