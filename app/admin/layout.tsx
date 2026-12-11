@@ -77,9 +77,9 @@ export default async function AdminLayout({
     slug: ctx.organizationSlug,
     email: user.email,
     pendingOrders,
-    // Las cuentas solo-tienda de la landing y las que pagan la cuota por el sistema (no las que la
-    // arreglan por fuera).
-    showSubscription: ctx.plan === 'tienda' || enSistema,
+    // Solo las que pagan la cuota por el sistema (altas de la landing incluidas). Las que la
+    // arreglan por fuera no ven la pestaña.
+    showSubscription: enSistema,
     storeOnline: !lectura,
   }
 
