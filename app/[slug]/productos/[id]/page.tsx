@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { CuotasProducto } from '@/components/store/cuotas-producto'
-import { mayorCuota } from '@/lib/cuotas'
+import { cuotaDestacada, mayorCuota } from '@/lib/cuotas'
 import { ChevronRight, CreditCard, Landmark, Minus, Plus, ShieldCheck, Store as StoreIcon, Truck } from 'lucide-react'
 import { SiteShell } from '@/components/site-shell'
 import { FeaturedCarousel } from '@/components/featured-carousel'
@@ -277,7 +277,7 @@ export default async function ProductDetailPage({
         </div>
       </div>
 
-      <FeaturedCarousel title="También te puede gustar" products={related} slug={slug} showPrices={store.showPrices} cuota={store.creditCardEnabled ? mayorCuota(store.creditInstallments) : null} />
+      <FeaturedCarousel title="También te puede gustar" products={related} slug={slug} showPrices={store.showPrices} cuota={store.creditCardEnabled ? cuotaDestacada(store.creditInstallments) : null} />
     </SiteShell>
   )
 }

@@ -59,3 +59,9 @@ export function mensajeTarjeta(tienda: string, numeroPedido: number | string, to
   const forma = cuotas > 1 ? `en ${cuotas} cuotas de ${valorCuota}` : 'en 1 pago'
   return `Hola ${tienda}! Hice el pedido #${numeroPedido} por ${total} y quiero pagarlo con tarjeta de crédito ${forma}. ¿Cómo seguimos?`
 }
+
+/** La que conviene mostrar en la ficha y el catálogo: las más cuotas SIN interés si hay, si no la de más cuotas */
+export function cuotaDestacada(plan: PlanCuota[]): PlanCuota | null {
+  const sinInteres = plan.filter((p) => p.cuotas > 1 && p.interes === 0)
+  return sinInteres.length ? sinInteres[sinInteres.length - 1] : mayorCuota(plan)
+}

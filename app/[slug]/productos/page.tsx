@@ -1,4 +1,4 @@
-import { mayorCuota } from '@/lib/cuotas'
+import { cuotaDestacada } from '@/lib/cuotas'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { SiteShell } from '@/components/site-shell'
@@ -41,7 +41,7 @@ export default async function ProductsPage({
   const store = await getStoreBySlug(slug)
   if (!store) notFound()
 
-  const cuota = store.creditCardEnabled ? mayorCuota(store.creditInstallments) : null
+  const cuota = store.creditCardEnabled ? cuotaDestacada(store.creditInstallments) : null
   const products = await getProducts(store.organizationId)
 
   return (

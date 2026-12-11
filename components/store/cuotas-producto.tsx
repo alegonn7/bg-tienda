@@ -1,12 +1,13 @@
 import { CreditCard, ChevronDown } from 'lucide-react'
 import { formatPrice } from '@/lib/format'
-import { calcularCuota, mayorCuota, type PlanCuota } from '@/lib/cuotas'
+import { calcularCuota, cuotaDestacada, mayorCuota, type PlanCuota } from '@/lib/cuotas'
 
 // "Hasta 6 cuotas de $X con tarjeta de crédito" + la lista completa al tocar "Ver cuotas".
 // Es un <details>: funciona sin JavaScript y no hace falta que sea componente de cliente.
 export function CuotasProducto({ price, plan }: { price: number; plan: PlanCuota[] }) {
-  const top = mayorCuota(plan)
-  if (!top) return null
+  const top = cuotaDestacada(plan)
+  const max = mayorCuota(plan)
+  if (!top || !max) return null
   const c = calcularCuota(price, top)
 
   return (
@@ -14,9 +15,17 @@ export function CuotasProducto({ price, plan }: { price: number; plan: PlanCuota
       <summary className="flex cursor-pointer list-none items-center gap-2.5 px-3.5 py-2.5 text-[14px] [&::-webkit-details-marker]:hidden">
         <CreditCard className="h-[18px] w-[18px] flex-shrink-0" style={{ color: 'var(--st-ink2)' }} strokeWidth={1.8} />
         <span className="min-w-0 flex-1">
-          Hasta <b>{top.cuotas} cuotas de {formatPrice(Math.ceil(c.cuota))}</b>
-          {top.interes === 0 ? <span style={{ color: 'var(--st-ok)' }}> sin interés</span> : null}
-          <span style={{ color: 'var(--st-mut)' }}> con tarjeta de crédito</span>
+          {top.interes === 0 ? (
+            <>
+              <b>{top.cuotas} cuotas sin interés</b> de <b>{formatPrice(Math.ceil(c.cuota))}</b>
+              <span style={{ color: 'var(--st-mut)' }}>{max.cuotas > top.cuotas ? ` · hasta ${max.cuotas} cuotas` : ' con tarjeta de crédito'}</span>
+            </>
+          ) : (
+            <>
+              Hasta <b>{top.cuotas} cuotas de {formatPrice(Math.ceil(c.cuota))}</b>
+              <span style={{ color: 'var(--st-mut)' }}> con tarjeta de crédito</span>
+            </>
+          )}
         </span>
         <span className="flex items-center gap-1 text-[13px] font-semibold underline-offset-2 group-open:hidden" style={{ color: 'var(--st-ink)' }}>
           Ver cuotas <ChevronDown className="h-4 w-4" />

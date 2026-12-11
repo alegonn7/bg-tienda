@@ -118,7 +118,8 @@ export default async function OrderConfirmationPage({
   const doneCount = steps.filter((s) => s.state === 'done').length
 
   return (
-    <SiteShell store={store}>
+    // Con el pago con tarjeta pendiente, la página ya tiene su botón de WhatsApp: el flotante lo taparía en el celular
+    <SiteShell store={store} hasBottomBar={isPendingCard}>
       <div className="st-wrap">
         <div className="pb-[22px] pt-8 text-center md:pb-[30px] md:pt-12">
           <span

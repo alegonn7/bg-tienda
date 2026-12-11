@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { mayorCuota } from '@/lib/cuotas'
+import { cuotaDestacada } from '@/lib/cuotas'
 import { notFound } from 'next/navigation'
 import { ArrowRight, Sparkles } from 'lucide-react'
 import { SiteShell } from '@/components/site-shell'
@@ -27,7 +27,7 @@ export default async function HomePage({ params }: { params: Promise<{ slug: str
   const store = await getStoreBySlug(slug)
   if (!store) notFound()
 
-  const cuota = store.creditCardEnabled ? mayorCuota(store.creditInstallments) : null
+  const cuota = store.creditCardEnabled ? cuotaDestacada(store.creditInstallments) : null
   const supabase = createPublicClient()
   const [latest, featured, categories, { data: heroData, error: heroError }] = await Promise.all([
     getProducts(store.organizationId, 8),
