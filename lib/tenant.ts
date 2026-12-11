@@ -1,6 +1,7 @@
 import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import { createPublicClient } from '@/lib/supabase/public'
+import { normalizarPlan, planConfigurado, type PlanCuota } from '@/lib/cuotas'
 
 export type Store = {
   organizationId: string
@@ -32,6 +33,10 @@ export type Store = {
   // Dirección y horario de retiro: lo que cargó la tienda o, si no, la dirección de la sucursal.
   pickupAddress: string | null
   pickupHours: string | null
+  // Tarjeta de crédito: la tienda muestra las cuotas y deja elegirla en el checkout, pero no la
+  // cobra (se coordina por WhatsApp). Solo con plan cargado, precios visibles y WhatsApp.
+  creditCardEnabled: boolean
+  creditInstallments: PlanCuota[]
   heroTitle: string | null
   heroSubtitle: string | null
   features: { title: string; text: string; icon?: string }[]
@@ -80,6 +85,8 @@ export const getStoreBySlug = cache(async (slug: string): Promise<Store | null> 
     freeShippingThreshold: data.free_shipping_threshold != null ? Number(data.free_shipping_threshold) : null,
     pickupAddress: data.pickup_address ?? null,
     pickupHours: data.pickup_hours ?? null,
+    creditCardEnabled: Boolean(data.credit_card_enabled && data.show_prices && data.whatsapp_number && planConfigurado(data.credit_installments)),
+    creditInstallments: normalizarPlan(data.credit_installments),
     heroTitle: data.hero_title,
     heroSubtitle: data.hero_subtitle,
     features: Array.isArray(data.features) ? data.features : [],

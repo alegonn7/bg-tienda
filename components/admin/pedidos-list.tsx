@@ -38,6 +38,9 @@ type Order = {
   status: string
   created_at: string
   payment_method: string
+  card_installments?: number | null
+  card_surcharge_pct?: number | null
+  card_surcharge_amount?: number | null
   mp_status: string | null
   subtotal: number | null
   mp_fee_amount: number | null
@@ -77,6 +80,7 @@ const PAYMENT_ICON: Record<string, typeof CreditCard> = {
   mercadopago: CreditCard,
   transfer: Landmark,
   whatsapp: MessageCircle,
+  credit_card: CreditCard,
 }
 
 function matches(o: Order, f: Filter) {
@@ -358,7 +362,7 @@ function OrderDetail({ order, mobile }: { order: Order; mobile?: boolean }) {
   const ended = order.status === 'cancelled' || order.status === 'refunded'
 
   const confirmLabel =
-    order.payment_method === 'transfer' ? 'Confirmar pago' : order.payment_method === 'whatsapp' ? 'Confirmar venta' : 'Marcar como vendido'
+    order.payment_method === 'transfer' || order.payment_method === 'credit_card' ? 'Confirmar pago' : order.payment_method === 'whatsapp' ? 'Confirmar venta' : 'Marcar como vendido'
 
   const sec = 'px-4 py-3.5 md:px-5 md:py-4 [&:not(:last-child)]:border-b'
   const h4 = 'mb-2.5 text-[12px] font-medium uppercase tracking-[0.06em]'
@@ -540,6 +544,9 @@ function OrderDetail({ order, mobile }: { order: Order; mobile?: boolean }) {
           ) : (
             <Row label="Envío" value="Retira en el local" />
           )}
+          {order.payment_method === 'credit_card' && !!order.card_surcharge_amount && order.card_surcharge_amount > 0 && (
+            <Row label={`Recargo ${order.card_installments} cuotas (+${order.card_surcharge_pct}%)`} value={formatPrice(order.card_surcharge_amount)} />
+          )}
           {order.payment_method === 'mercadopago' && !!order.mp_fee_amount && order.mp_fee_amount > 0 && (
             <Row label="Comisión de servicio" value={formatPrice(order.mp_fee_amount)} />
           )}
@@ -619,6 +626,11 @@ function Callout({ order }: { order: Order }) {
   if (order.payment_method === 'transfer') {
     title = 'Pagó por transferencia'
     text = `Revisá que llegaron ${formatPrice(order.total)} a tu cuenta (y el comprobante en tu email) antes de confirmar.`
+  } else if (order.payment_method === 'credit_card') {
+    icon = <CreditCard />
+    const n = order.card_installments ?? 1
+    title = n > 1 ? `Paga con tarjeta en ${n} cuotas de ${formatPrice(Math.ceil((order.total ?? 0) / n))}` : 'Paga con tarjeta en 1 pago'
+    text = `El cliente te escribe por WhatsApp para coordinar el pago de ${formatPrice(order.total)}. Confirmá cuando lo cobres.`
   } else if (order.payment_method === 'whatsapp') {
     icon = <MessageCircle />
     title = 'Pedido por WhatsApp'

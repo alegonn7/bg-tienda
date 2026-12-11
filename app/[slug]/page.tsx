@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { cuotaDestacada } from '@/lib/cuotas'
 import { notFound } from 'next/navigation'
 import { ArrowRight, Sparkles } from 'lucide-react'
 import { SiteShell } from '@/components/site-shell'
@@ -26,6 +27,7 @@ export default async function HomePage({ params }: { params: Promise<{ slug: str
   const store = await getStoreBySlug(slug)
   if (!store) notFound()
 
+  const cuota = store.creditCardEnabled ? cuotaDestacada(store.creditInstallments) : null
   const supabase = createPublicClient()
   const [latest, featured, categories, { data: heroData, error: heroError }] = await Promise.all([
     getProducts(store.organizationId, 8),
@@ -110,7 +112,7 @@ export default async function HomePage({ params }: { params: Promise<{ slug: str
         </section>
       )}
 
-      <FeaturedCarousel title="Más vendidos" subtitle="Lo que más se llevan nuestros clientes" products={featured} slug={slug} showPrices={store.showPrices} />
+      <FeaturedCarousel title="Más vendidos" subtitle="Lo que más se llevan nuestros clientes" products={featured} slug={slug} showPrices={store.showPrices} cuota={cuota} />
 
       {/* Beneficios */}
       {benefits.length > 0 && (
@@ -151,7 +153,7 @@ export default async function HomePage({ params }: { params: Promise<{ slug: str
           <>
             <div className="grid grid-cols-2 gap-x-3 gap-y-[22px] md:grid-cols-4 md:gap-x-5 md:gap-y-7">
               {latest.map((p) => (
-                <ProductCard key={p.id} product={p} slug={slug} showPrices={store.showPrices} />
+                <ProductCard key={p.id} product={p} slug={slug} showPrices={store.showPrices} cuota={cuota} />
               ))}
             </div>
             <div className="mt-9 text-center">

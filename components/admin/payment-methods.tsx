@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CreditCard, Landmark, MessageCircle, Percent, Phone, User } from 'lucide-react'
+import { CreditCard, CalendarClock, Landmark, MessageCircle, Percent, Phone, User } from 'lucide-react'
 import {
   disconnectMercadoPago,
   updateMercadoPagoSettings,
@@ -11,12 +11,15 @@ import {
   updateWhatsAppOrdersEnabled,
 } from '@/app/admin/actions'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
+import { CreditCardBody, useCreditCard } from '@/components/admin/credit-card-method'
+import type { PlanCuota } from '@/lib/cuotas'
 import { ErrorText, Field, SuccessText, Toggle } from '@/components/admin/ui'
 
 type Props = {
   mp: { connected: boolean; mpEmail: string | null; liveMode: boolean | null; enabled: boolean; justConnected?: boolean; error?: string }
   transfer: { enabled: boolean; cbu: string | null; alias: string | null; receiptEmail: string | null }
   whatsapp: { enabled: boolean; number: string | null }
+  creditCard: { enabled: boolean; plan: PlanCuota[] }
   showPrices: boolean
 }
 
@@ -55,7 +58,7 @@ function Desc({ children }: { children: React.ReactNode }) {
   return <p className="text-[13px] leading-snug" style={{ color: 'var(--adm-muted)' }}>{children}</p>
 }
 
-export function PaymentMethods({ mp, transfer, whatsapp, showPrices }: Props) {
+export function PaymentMethods({ mp, transfer, whatsapp, creditCard, showPrices }: Props) {
   const router = useRouter()
 
   // Mercado Pago
@@ -126,6 +129,9 @@ export function PaymentMethods({ mp, transfer, whatsapp, showPrices }: Props) {
     }
   }
 
+  // Tarjeta de crédito en cuotas (se coordina por WhatsApp)
+  const cc = useCreditCard(creditCard)
+
   // WhatsApp
   const [waOn, setWaOn] = useState(whatsapp.enabled)
   const [waBusy, setWaBusy] = useState(false)
@@ -146,7 +152,7 @@ export function PaymentMethods({ mp, transfer, whatsapp, showPrices }: Props) {
     }
   }
 
-  const noneOn = !(mp.connected && mpOn) && !trOn && !waOn
+  const noneOn = !(mp.connected && mpOn) && !trOn && !waOn && !cc.on
 
   return (
     <div className="grid gap-3">
@@ -252,6 +258,15 @@ export function PaymentMethods({ mp, transfer, whatsapp, showPrices }: Props) {
               {!trDirty && !trError && <SuccessText>Guardado</SuccessText>}
             </div>
           )}
+        </Method>
+
+        <Method
+          icon={<CalendarClock className="h-[18px] w-[18px]" />}
+          tint={['#eef0fd', '#4f46e5']}
+          title="Tarjeta de crédito en cuotas"
+          toggle={<Toggle checked={cc.on} disabled={cc.busy || (!whatsapp.number && !cc.on)} onChange={(v) => cc.save(v)} label="Mostrar cuotas y aceptar tarjeta" />}
+        >
+          <CreditCardBody state={cc} whatsappNumber={whatsapp.number} showPrices={showPrices} />
         </Method>
 
         <Method

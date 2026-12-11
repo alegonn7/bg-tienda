@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { ChevronRight, Landmark, Minus, Plus, ShieldCheck, Store as StoreIcon, Truck } from 'lucide-react'
+import { CuotasProducto } from '@/components/store/cuotas-producto'
+import { cuotaDestacada, mayorCuota } from '@/lib/cuotas'
+import { ChevronRight, CreditCard, Landmark, Minus, Plus, ShieldCheck, Store as StoreIcon, Truck } from 'lucide-react'
 import { SiteShell } from '@/components/site-shell'
 import { FeaturedCarousel } from '@/components/featured-carousel'
 import { ProductGallery } from '@/components/product-gallery'
@@ -176,6 +178,11 @@ export default async function ProductDetailPage({
       : store.showPrices && store.transferEnabled
         ? { Icon: Landmark, title: 'Pago por transferencia', text: 'Te mostramos el alias al confirmar el pedido.' }
         : null,
+    store.creditCardEnabled && mayorCuota(store.creditInstallments) && {
+      Icon: CreditCard,
+      title: `Hasta ${mayorCuota(store.creditInstallments)!.cuotas} cuotas con tarjeta de crédito`,
+      text: 'Elegís las cuotas al finalizar la compra y coordinás el pago por WhatsApp.',
+    },
   ].filter(Boolean) as { Icon: typeof Truck; title: string; text: string }[]
 
   return (
@@ -231,6 +238,7 @@ export default async function ProductDetailPage({
                       {paymentText(store)}
                     </p>
                   )}
+                  {store.creditCardEnabled && <CuotasProducto price={product.price!} plan={store.creditInstallments} />}
                 </>
               ) : (
                 <p className="text-[18px] font-semibold">Consultá precio</p>
@@ -269,7 +277,7 @@ export default async function ProductDetailPage({
         </div>
       </div>
 
-      <FeaturedCarousel title="También te puede gustar" products={related} slug={slug} showPrices={store.showPrices} />
+      <FeaturedCarousel title="También te puede gustar" products={related} slug={slug} showPrices={store.showPrices} cuota={store.creditCardEnabled ? cuotaDestacada(store.creditInstallments) : null} />
     </SiteShell>
   )
 }
@@ -277,5 +285,7 @@ export default async function ProductDetailPage({
 function paymentText(store: Store): string {
   const pays = paymentLabels(store).filter((p) => p !== 'Pedido por WhatsApp')
   if (pays.length === 0) return 'Coordinás el pago por WhatsApp'
-  return `Pagás con ${pays.join(' o ').replace('Transferencia', 'transferencia')}`
+  const lower = pays.map((p) => p.replace('Transferencia', 'transferencia').replace('Tarjeta de crédito', 'tarjeta de crédito'))
+  const text = lower.length > 1 ? `${lower.slice(0, -1).join(', ')} o ${lower[lower.length - 1]}` : lower[0]
+  return `Pagás con ${text}`
 }

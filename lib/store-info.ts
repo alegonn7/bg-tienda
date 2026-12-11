@@ -1,5 +1,6 @@
 import type { Store } from '@/lib/tenant'
 import { formatPrice } from '@/lib/format'
+import { mayorCuota } from '@/lib/cuotas'
 
 // Textos que la tienda muestra según lo que tiene activado (envíos, medios de pago, WhatsApp).
 // Se derivan de la configuración real para no prometer nada que la tienda no ofrece.
@@ -16,13 +17,14 @@ export function whatsappUrl(store: Store, message?: string): string | null {
 
 // Mercado Pago solo cobra si la tienda muestra precios (sin precio no hay total que cobrar).
 export function canPayOnline(store: Store): boolean {
-  return store.showPrices && (store.mercadopagoAvailable || store.transferEnabled)
+  return store.showPrices && (store.mercadopagoAvailable || store.transferEnabled || store.creditCardEnabled)
 }
 
 export function paymentLabels(store: Store): string[] {
   const out: string[] = []
   if (store.showPrices && store.mercadopagoAvailable) out.push('Mercado Pago')
   if (store.showPrices && store.transferEnabled) out.push('Transferencia')
+  if (store.creditCardEnabled) out.push('Tarjeta de crédito')
   if (store.whatsappOrdersEnabled && store.whatsappNumber) out.push('Pedido por WhatsApp')
   return out
 }
@@ -65,6 +67,8 @@ export function announcements(store: Store): Benefit[] {
   else if (store.shippingEnabled) out.push({ icon: 'truck', title: 'Envíos a todo el país', text: '' })
   out.push({ icon: 'store', title: 'Retiro sin cargo en el local', text: '' })
   const pays = paymentLabels(store).filter((p) => p !== 'Pedido por WhatsApp')
-  if (pays.length) out.push({ icon: 'card', title: `Pagá con ${pays.join(' o ').replace('Transferencia', 'transferencia')}`, text: '' })
+  const top = mayorCuota(store.creditInstallments)
+  if (store.creditCardEnabled && top) out.push({ icon: 'card', title: `Hasta ${top.cuotas} cuotas con tarjeta de crédito`, text: '' })
+  else if (pays.length) out.push({ icon: 'card', title: `Pagá con ${pays.join(' o ').replace('Transferencia', 'transferencia').replace('Tarjeta de crédito', 'tarjeta')}`, text: '' })
   return out
 }

@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import type { CartItem } from '@/components/cart-context'
 import { invokeMercadoPagoFunction } from '@/lib/mercadopago'
 import { invokeShippingFunction } from '@/lib/shipping'
+import { normalizarPlan, recargoDe } from '@/lib/cuotas'
 
 // Crea el pedido "pendiente" antes de abrir WhatsApp — corre con el cliente anon (visitante sin
 // sesión). Las policies públicas de INSERT de la Fase 01 (store_orders_public_insert /
@@ -123,7 +124,8 @@ async function buildOnlineOrder(
   branchId: string,
   items: { productId: string; size?: string; quantity: number }[],
   delivery: Delivery,
-  paymentMethod: 'mercadopago' | 'transfer',
+  paymentMethod: 'mercadopago' | 'transfer' | 'credit_card',
+  installments?: number,
 ): Promise<{ orderId: string; subtotal: number }> {
   const productIds = [...new Set(items.map((i) => i.productId))]
   const { data: catalogRows, error: catalogError } = await supabase
@@ -189,7 +191,24 @@ async function buildOnlineOrder(
   const orderId = crypto.randomUUID()
   // La comisión de plataforma (1%) solo aplica a Mercado Pago -- transferencia no tiene forma
   // de cobrarla (la plata va directo banco a banco, no pasamos por ningún lado).
-  const total = paymentMethod === 'transfer' ? subtotal + shippingCost : subtotal
+  let total = paymentMethod === 'mercadopago' ? subtotal : subtotal + shippingCost
+
+  // Tarjeta de crédito: el interés sale del plan de la empresa (nunca del navegador) y va sobre
+  // productos + envío, que es lo que se paga con la tarjeta.
+  let card: { card_installments: number; card_surcharge_pct: number; card_surcharge_amount: number } | null = null
+  if (paymentMethod === 'credit_card') {
+    const { data: dir } = await supabase
+      .from('store_directory')
+      .select('credit_card_enabled, credit_installments')
+      .eq('organization_id', organizationId)
+      .maybeSingle()
+    if (!dir?.credit_card_enabled) throw new Error('Esta tienda ya no acepta tarjeta de crédito. Elegí otro medio de pago.')
+    const opcion = normalizarPlan(dir.credit_installments).find((p) => p.cuotas === installments)
+    if (!opcion) throw new Error('Esa cantidad de cuotas ya no está disponible. Elegí otra.')
+    const surcharge = recargoDe(total, opcion.interes)
+    card = { card_installments: opcion.cuotas, card_surcharge_pct: opcion.interes, card_surcharge_amount: surcharge }
+    total += surcharge
+  }
   const { error: orderError } = await supabase
     .from('store_orders')
     .insert({
@@ -217,6 +236,7 @@ async function buildOnlineOrder(
       shipping_city: delivery.address?.city || null,
       shipping_province: delivery.address?.province || null,
       shipping_postal_code: delivery.address?.postalCode || null,
+      ...(card ?? {}),
     })
 
   if (orderError) {
@@ -287,6 +307,32 @@ export async function createTransferOrder(
     return { orderId }
   } catch (err) {
     console.error('createTransferOrder:', err instanceof Error ? err.message : err)
+    throw err
+  }
+}
+
+// Pedido a pagar con tarjeta de crédito en cuotas. La tienda no cobra la tarjeta: el pedido queda
+// "pending" con las cuotas elegidas y el recargo, al dueño y al cliente les llega un mail, y la
+// pantalla del pedido abre WhatsApp con el mensaje armado para coordinar el pago.
+export async function createCreditCardOrder(
+  organizationId: string,
+  branchId: string,
+  items: { productId: string; size?: string; quantity: number }[],
+  delivery: Delivery,
+  installments: number,
+): Promise<{ orderId: string }> {
+  if (items.length === 0) throw new Error('El carrito está vacío.')
+  if (delivery.method === 'shipping' && !delivery.address?.postalCode) {
+    throw new Error('Falta la dirección de envío.')
+  }
+
+  try {
+    const supabase = await createClient()
+    const { orderId } = await buildOnlineOrder(supabase, organizationId, branchId, items, delivery, 'credit_card', installments)
+    notifyOwnerOfNewOrder(supabase, orderId)
+    return { orderId }
+  } catch (err) {
+    console.error('createCreditCardOrder:', err instanceof Error ? err.message : err)
     throw err
   }
 }
