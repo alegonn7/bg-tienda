@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Check, Info, Pencil, Plus, Tag, Trash2, X } from 'lucide-react'
+import { Check, Info, Pencil, Plus, Search, Tag, Trash2, X } from 'lucide-react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
-import { ErrorText } from '@/components/admin/ui'
+import { ErrorText, Pager } from '@/components/admin/ui'
 import { createCategory, deleteCategory, updateCategory } from '@/app/admin/actions'
 
 export type CategoryRow = { id: string; name: string; products: number; visible: number }
@@ -19,6 +19,12 @@ const TINTS = [
   ['#e7f6ec', '#15803d'],
 ]
 
+// Sin lista eterna: de a 15 por página, con buscador si hay muchas.
+const PAGE_SIZE = 15
+const SEARCH_FROM = 8
+// En la tienda se ven las 8 principales y el resto con "Ver todas" (igual que el filtro).
+const STORE_VISIBLE = 8
+
 export function CategoryManager({ categories }: { categories: CategoryRow[] }) {
   const router = useRouter()
   const [name, setName] = useState('')
@@ -27,6 +33,8 @@ export function CategoryManager({ categories }: { categories: CategoryRow[] }) {
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState<CategoryRow | null>(null)
   const [error, setError] = useState('')
+  const [find, setFind] = useState('')
+  const [page, setPage] = useState(1)
 
   async function run(fn: () => Promise<void>) {
     setError('')
@@ -66,8 +74,18 @@ export function CategoryManager({ categories }: { categories: CategoryRow[] }) {
     setSaving(false)
   }
 
-  // En la tienda los filtros salen de los productos visibles, ordenados alfabéticamente.
-  const inStore = categories.filter((c) => c.visible > 0).map((c) => c.name).sort((a, b) => a.localeCompare(b, 'es'))
+  // En la tienda los filtros salen de los productos visibles: primero las que más tienen.
+  const inStore = categories
+    .filter((c) => c.visible > 0)
+    .sort((a, b) => b.visible - a.visible || a.name.localeCompare(b.name, 'es'))
+    .map((c) => c.name)
+
+  const q = find.trim().toLowerCase()
+  const filtered = q ? categories.filter((c) => c.name.toLowerCase().includes(q)) : categories
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const offset = (currentPage - 1) * PAGE_SIZE
+  const paged = filtered.slice(offset, offset + PAGE_SIZE)
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
@@ -118,8 +136,26 @@ export function CategoryManager({ categories }: { categories: CategoryRow[] }) {
             <p className="adm-hint mt-0.5">Agregá la primera arriba. Después la elegís al cargar cada producto.</p>
           </div>
         ) : (
+          <>
+          {categories.length > SEARCH_FROM && (
+            <label className="flex items-center gap-2 px-3 py-2.5 md:px-4" style={{ borderBottom: '1px solid var(--adm-line2)' }}>
+              <Search className="h-4 w-4 flex-shrink-0" style={{ color: 'var(--adm-soft)' }} />
+              <input
+                type="search"
+                value={find}
+                onChange={(e) => {
+                  setFind(e.target.value)
+                  setPage(1)
+                }}
+                placeholder={`Buscar entre ${categories.length} categorías…`}
+                className="min-w-0 flex-1 bg-transparent py-1 text-[14px] outline-none"
+              />
+            </label>
+          )}
+          {q && filtered.length === 0 && <p className="px-4 py-6 text-center adm-hint">Ninguna categoría con “{find}”.</p>}
           <ul>
-            {categories.map((c, i) => {
+            {paged.map((c, idx) => {
+              const i = offset + idx
               const [bg, fg] = TINTS[i % TINTS.length]
               const isEditing = editing?.id === c.id
               return (
@@ -127,7 +163,7 @@ export function CategoryManager({ categories }: { categories: CategoryRow[] }) {
                   key={c.id}
                   className="flex items-center gap-3 px-3 py-2.5 md:px-4"
                   style={{
-                    borderTop: i === 0 ? 'none' : '1px solid var(--adm-line2)',
+                    borderTop: idx === 0 ? 'none' : '1px solid var(--adm-line2)',
                     backgroundColor: isEditing ? '#fafaf8' : undefined,
                   }}
                 >
@@ -198,11 +234,13 @@ export function CategoryManager({ categories }: { categories: CategoryRow[] }) {
               )
             })}
           </ul>
+          <Pager page={currentPage} totalPages={totalPages} total={filtered.length} pageSize={PAGE_SIZE} onPage={setPage} />
+          </>
         )}
         {categories.length > 0 && (
           <p className="flex items-start gap-2 px-4 py-3 text-[12px]" style={{ borderTop: '1px solid var(--adm-line2)', color: 'var(--adm-muted)' }}>
             <Info className="mt-px h-3.5 w-3.5 flex-shrink-0" />
-            En la tienda aparecen en orden alfabético y solo las que tienen productos visibles.
+            En la tienda aparecen solo las que tienen productos visibles, primero las que más tienen. Se ven las {STORE_VISIBLE} principales y el resto con “Ver todas”.
           </p>
         )}
       </div>
@@ -219,11 +257,16 @@ export function CategoryManager({ categories }: { categories: CategoryRow[] }) {
               <span className="adm-chip" data-on="true">
                 Todo
               </span>
-              {inStore.map((n) => (
+              {inStore.slice(0, STORE_VISIBLE).map((n) => (
                 <span key={n} className="adm-chip">
                   {n}
                 </span>
               ))}
+              {inStore.length > STORE_VISIBLE && (
+                <span className="adm-chip" style={{ borderStyle: 'dashed' }}>
+                  Ver todas ({inStore.length})
+                </span>
+              )}
             </>
           )}
         </div>
