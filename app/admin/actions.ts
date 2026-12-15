@@ -761,3 +761,19 @@ export async function updateCreditCardSettings(data: { enabled: boolean; plan: {
   revalidatePath('/admin/configuracion')
   revalidateStorefront()
 }
+
+// Mail para los avisos de pedidos nuevos. Vive en organizations.order_notification_email
+// (privada, no en store_settings, que es de lectura pública). Se guarda con
+// set_order_notification_email, que valida el mail y deja cambiarlo a dueño o admin. Vacío = los
+// avisos van a los mails de inicio de sesión de dueños y admins.
+export async function updateOrderNotificationEmail(email: string) {
+  await getOrgParaEditar()
+  const supabase = await createClient()
+  const { error } = await supabase.rpc('set_order_notification_email', { p_email: email.trim() })
+  if (error) {
+    if (error.message.includes('invalid_email')) throw new Error('Ese mail no parece válido. Revisalo.')
+    if (error.message.includes('not_authorized')) throw new Error('Solo el dueño o un admin pueden cambiar este mail.')
+    throw new Error(error.message)
+  }
+  revalidatePath('/admin/configuracion')
+}

@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getOrgForAdminRead } from '@/lib/tenant'
 import { getMercadoPagoStatus, getShippingStatus } from '@/app/admin/actions'
 import { PaymentMethods } from '@/components/admin/payment-methods'
+import { OrderNotificationEmail } from '@/components/admin/order-notification-email'
 import { ShippingSettingsForm } from '@/components/admin/shipping-settings-form'
 import { Page, PageHeader } from '@/components/admin/ui'
 
@@ -88,18 +89,26 @@ type Settings = {
 
 async function Pagos({ settings, organizationId, mpConnected, mpError }: { settings: Settings; organizationId: string; mpConnected: boolean; mpError?: string }) {
   const supabase = await createClient()
-  const [mpStatus, { data: org }] = await Promise.all([
+  const [mpStatus, { data: org }, { data: avisos }, { data: auth }] = await Promise.all([
     getMercadoPagoStatus().catch(() => ({ connected: false, mpEmail: null, liveMode: null })),
     supabase.from('organizations').select('credit_installments').eq('id', organizationId).maybeSingle(),
+    supabase.from('organizations').select('order_notification_email').eq('id', organizationId).maybeSingle(),
+    supabase.auth.getUser(),
   ])
   return (
-    <PaymentMethods
-      showPrices={settings.show_prices}
-      mp={{ ...mpStatus, enabled: settings.payment_online_enabled, justConnected: mpConnected, error: mpError }}
-      transfer={{ enabled: settings.transfer_enabled, cbu: settings.transfer_cbu, alias: settings.transfer_alias, receiptEmail: settings.transfer_receipt_email }}
-      whatsapp={{ enabled: settings.whatsapp_orders_enabled, number: settings.whatsapp_number }}
-      creditCard={{ enabled: settings.credit_card_enabled ?? false, plan: normalizarPlan(org?.credit_installments) }}
-    />
+    <div className="grid gap-3">
+      <PaymentMethods
+        showPrices={settings.show_prices}
+        mp={{ ...mpStatus, enabled: settings.payment_online_enabled, justConnected: mpConnected, error: mpError }}
+        transfer={{ enabled: settings.transfer_enabled, cbu: settings.transfer_cbu, alias: settings.transfer_alias, receiptEmail: settings.transfer_receipt_email }}
+        whatsapp={{ enabled: settings.whatsapp_orders_enabled, number: settings.whatsapp_number }}
+        creditCard={{ enabled: settings.credit_card_enabled ?? false, plan: normalizarPlan(org?.credit_installments) }}
+      />
+      <OrderNotificationEmail
+        current={(avisos?.order_notification_email as string | null) ?? null}
+        loginEmail={auth.user?.email ?? null}
+      />
+    </div>
   )
 }
 
