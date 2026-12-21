@@ -4,9 +4,10 @@ import { useEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { CalendarClock, RefreshCw, Repeat } from 'lucide-react'
 import { activarDebito, confirmarPago, pagarMes } from '@/app/admin/suscripcion/actions'
+import { PagoTransferencia } from '@/components/admin/pago-transferencia'
 
-// Pagar un mes con Mercado Pago o adherirse al débito automático (cuota en el cobro por el
-// sistema, sin débito vigente). Los dos llevan a Mercado Pago y vuelven a /admin/suscripcion?pago=1.
+// Pagar un mes con Mercado Pago, por transferencia (comprobante) o adherirse al débito automático
+// (cuota en el cobro por el sistema, sin débito vigente). Los dos llevan a Mercado Pago y vuelven a /admin/suscripcion?pago=1.
 export function PagarCuota({
   monto,
   esDueno,
@@ -44,7 +45,8 @@ export function PagarCuota({
           {pendiente && accion === 'pagar' ? 'Abriendo Mercado Pago…' : `Pagar ${monto}`}
         </button>
       </section>
-      <section className="adm-card flex flex-col p-4 md:p-5">
+      <PagoTransferencia />
+      <section className="adm-card flex flex-col p-4 md:col-span-2 md:p-5">
         <h3 className="adm-h3 flex items-center gap-2">
           <Repeat className="h-4 w-4" /> Débito automático
         </h3>

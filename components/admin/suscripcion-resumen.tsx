@@ -90,7 +90,7 @@ export async function SuscripcionResumen({
       .maybeSingle(),
     supabase
       .from('platform_payments')
-      .select('id, amount, status, debit_date, metodo, meses')
+      .select('id, amount, status, debit_date, metodo, meses, revision')
       .eq('organization_id', organizationId)
       .order('debit_date', { ascending: false })
       .limit(12),
@@ -220,9 +220,15 @@ export async function SuscripcionResumen({
                     </span>
                   </span>
                   <span className="font-medium">{formatArs(p.amount)}</span>
-                  <span className={`adm-badge ${p.status === 'approved' ? 'adm-b-ok' : p.status === 'pending' || p.status === 'in_process' ? 'adm-b-warn' : 'adm-b-bad'}`}>
-                    {ESTADOS_PAGO[p.status] ?? p.status}
-                  </span>
+                  {p.revision === 'pendiente' ? (
+                    <span className="adm-badge adm-b-warn">En revisión</span>
+                  ) : p.revision === 'rechazado' ? (
+                    <span className="adm-badge adm-b-bad">No llegó</span>
+                  ) : (
+                    <span className={`adm-badge ${p.status === 'approved' ? 'adm-b-ok' : p.status === 'pending' || p.status === 'in_process' ? 'adm-b-warn' : 'adm-b-bad'}`}>
+                      {ESTADOS_PAGO[p.status] ?? p.status}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
