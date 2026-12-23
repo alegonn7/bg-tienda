@@ -9,9 +9,9 @@ import { productImage, type Product } from '@/lib/products'
 import { formatPrice } from '@/lib/format'
 import { canPayOnline, freeShippingFrom, storeName } from '@/lib/store-info'
 import type { Store } from '@/lib/tenant'
-import { createPendingOrder } from '@/app/[slug]/actions'
+import { createPendingOrder, getCartSuggestions } from '@/app/[slug]/actions'
 
-export function CartDrawer({ store, suggestions = [] }: { store: Store; suggestions?: Product[] }) {
+export function CartDrawer({ store }: { store: Store }) {
   const { items, isOpen, closeCart, removeItem, updateQuantity, totalCount, addItem } = useCart()
   const [sending, setSending] = useState(false)
   const subtotal = items.reduce((sum, item) => sum + (item.product.price ?? 0) * item.quantity, 0)
@@ -19,12 +19,26 @@ export function CartDrawer({ store, suggestions = [] }: { store: Store; suggesti
   const canWhatsApp = store.whatsappOrdersEnabled && !!store.whatsappNumber
   const freeFrom = online ? freeShippingFrom(store) : null
   const missing = freeFrom != null ? Math.max(0, freeFrom - subtotal) : 0
-  // Dos sugerencias que no estén en el carrito, de las más baratas (las que más fácil se suman).
+  // "Sumá a tu pedido": hasta dos productos que tengan que ver con lo que hay en el carrito (misma
+  // consola, marca, modelo o categoría). Se piden de nuevo cuando cambia lo que hay en el carrito;
+  // si nada tiene que ver, no se muestra el bloque.
+  const [upsell, setUpsell] = useState<Product[]>([])
+  const cartIds = [...new Set(items.map((i) => i.product.id))].sort().join(',')
+  useEffect(() => {
+    if (!isOpen || !store.showPrices || !cartIds) {
+      if (!cartIds) setUpsell([])
+      return
+    }
+    let cancelled = false
+    getCartSuggestions(store.organizationId, cartIds.split(','))
+      .then((list) => !cancelled && setUpsell(list))
+      .catch(() => !cancelled && setUpsell([]))
+    return () => {
+      cancelled = true
+    }
+  }, [isOpen, cartIds, store.organizationId, store.showPrices])
   const inCart = new Set(items.map((i) => i.product.id))
-  const upsell = suggestions
-    .filter((p) => !inCart.has(p.id))
-    .sort((a, b) => (a.price ?? 0) - (b.price ?? 0))
-    .slice(0, 2)
+  const visibleUpsell = upsell.filter((p) => !inCart.has(p.id))
 
   useEffect(() => {
     if (!isOpen) return
@@ -119,11 +133,11 @@ export function CartDrawer({ store, suggestions = [] }: { store: Store; suggesti
                 />
               ))}
             </ul>
-            {upsell.length > 0 && (
+            {visibleUpsell.length > 0 && (
               <div className="px-4 pb-4 pt-2 md:px-6">
                 <p className="mb-2.5 text-[14px] font-semibold">Sumá a tu pedido</p>
                 <div className="grid grid-cols-2 gap-2.5">
-                  {upsell.map((p) => (
+                  {visibleUpsell.map((p) => (
                     <Upsell key={p.id} product={p} slug={store.slug} onNavigate={closeCart} onAdd={() => addItem(p, 1)} />
                   ))}
                 </div>

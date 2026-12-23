@@ -6,6 +6,9 @@ import type { CartItem } from '@/components/cart-context'
 import { invokeMercadoPagoFunction } from '@/lib/mercadopago'
 import { invokeShippingFunction } from '@/lib/shipping'
 import { normalizarPlan, recargoDe } from '@/lib/cuotas'
+import { getProducts } from '@/lib/products-server'
+import { sugerenciasParaCarrito } from '@/lib/sugerencias'
+import type { Product } from '@/lib/products'
 
 // Crea el pedido "pendiente" antes de abrir WhatsApp — corre con el cliente anon (visitante sin
 // sesión). Las policies públicas de INSERT de la Fase 01 (store_orders_public_insert /
@@ -334,5 +337,17 @@ export async function createCreditCardOrder(
   } catch (err) {
     console.error('createCreditCardOrder:', err instanceof Error ? err.message : err)
     throw err
+  }
+}
+
+// "Sumá a tu pedido" del carrito: productos relacionados con lo que hay en el carrito (ver
+// lib/sugerencias.ts). Se pide cada vez que cambia el carrito con el panel abierto.
+export async function getCartSuggestions(organizationId: string, productIds: string[]): Promise<Product[]> {
+  if (productIds.length === 0) return []
+  try {
+    const catalogo = await getProducts(organizationId)
+    return sugerenciasParaCarrito(catalogo, productIds.slice(0, 50))
+  } catch {
+    return []
   }
 }
