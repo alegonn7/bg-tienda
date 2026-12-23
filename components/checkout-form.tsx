@@ -148,7 +148,7 @@ export function CheckoutForm({ store }: { store: Store }) {
   // Tarjeta de crédito: arranca en la primera opción en cuotas del plan
   const plan = store.creditInstallments
   const [installments, setInstallments] = useState<number>(plan.find((p) => p.cuotas > 1)?.cuotas ?? 1)
-  const [method, setMethod] = useState<DeliveryMethod>(store.shippingEnabled ? 'shipping' : 'pickup')
+  const [method, setMethod] = useState<DeliveryMethod>('pickup')
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [customerEmail, setCustomerEmail] = useState('')
@@ -405,6 +405,14 @@ export function CheckoutForm({ store }: { store: Store }) {
     <div key="entrega">
       <StepTitle title="Entrega" />
       <div className="grid gap-2.5" role="radiogroup" aria-label="Entrega">
+        {/* Retiro en el local primero y elegido por defecto (pedido del dueño de la plataforma). */}
+        <Option
+          checked={method === 'pickup'}
+          onSelect={() => setMethod('pickup')}
+          title="Retiro en el local"
+          text={pickupText(store) ?? 'Te avisamos cuando tu pedido esté listo para retirar'}
+          right={<span className="text-[15px] font-bold" style={{ color: 'var(--st-ok)' }}>Gratis</span>}
+        />
         {store.shippingEnabled && (
           <Option
             checked={method === 'shipping'}
@@ -473,13 +481,6 @@ export function CheckoutForm({ store }: { store: Store }) {
             </div>
           </Option>
         )}
-        <Option
-          checked={method === 'pickup'}
-          onSelect={() => setMethod('pickup')}
-          title="Retiro en el local"
-          text={pickupText(store) ?? 'Te avisamos cuando tu pedido esté listo para retirar'}
-          right={<span className="text-[15px] font-bold" style={{ color: 'var(--st-ok)' }}>Gratis</span>}
-        />
       </div>
     </div>,
 
